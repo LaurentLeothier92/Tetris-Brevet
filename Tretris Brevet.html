@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Timeline - Brevet</title>
+<style>
+/* ══════════════════════════════════════
+   RESET & BASE
+══════════════════════════════════════ */
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#0a0a14;color:#f0e8d0;font-family:'Georgia',serif;height:100vh;overflow:hidden;user-select:none;}
+
+/* ══════════════════════════════════════
+   ÉCRAN QUIZ (mini-jeu dates tombantes)
+══════════════════════════════════════ */
+#s-quiz{
+  position:fixed;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  background:#0a0a14;padding:0;overflow:hidden;
+}
+
+/* Boss en bas, au-dessus de la barre de dialogue */
+#s-quiz .boss-wrap{
+  position:absolute;
+  bottom:155px;
+  left:50%;transform:translateX(-50%);
+  pointer-events:none;
+  z-index:5;
+}
+#s-quiz .boss-wrap img{
+  height:26vh;max-height:190px;
+  object-fit:contain;
+  filter:drop-shadow(0 0 20px rgba(100,40,180,0.4));
+}
+
+/* Barre commentaire du boss (en bas) */
+.quiz-dialogue{
+  position:absolute;bottom:0;left:0;right:0;
+  background:rgba(10,8,20,0.97);
+  border-top:2px solid #5a3a8a;
+  padding:.8rem 2rem .9rem;
+  min-height:100px;
+  display:flex;flex-direction:column;justify-content:center;
+  z-index:10;
+}
+.quiz-dialogue .dialogue-name{font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:#9b6fd4;margin-bottom:.3rem;}
+#quiz-comment{font-size:.95rem;line-height:1.5;color:#ede0c4;}
+
+/* Wrapper de l'arène de jeu */
+#quiz-arena-wrap{
+  position:absolute;
+  top:0;left:0;right:0;
+  bottom:155px;
+  overflow:hidden;
+}
+
+/* ══════════════════════════════════════
+   MINI-JEU : DATES TOMBANTES
+══════════════════════════════════════ */
+#game-wrap{
+  width:100%;height:100%;
+  background:#0a0a14;
+  position:relative;
+  font-family:'Georgia',serif;
+  user-select:none;
+  overflow:hidden;
+}
+#hud{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 18px;
+  background:rgba(10,8,20,0.95);
+  border-bottom:1px solid #2a1a4a;
+  position:relative;z-index:20;
+}
+#lives{display:flex;gap:6px;}
+.heart{
+  width:20px;height:20px;
+  background:#9b4ad4;
+  clip-path:path('M11 19.5C11 19.5 1 13 1 6.5A5 5 0 0 1 11 4.8A5 5 0 0 1 21 6.5C21 13 11 19.5 11 19.5Z');
+  transition:opacity .3s;
+}
+.heart.lost{opacity:0.12;}
+#score-display{color:#7060a0;font-size:12px;}
+#score-val{color:#9b6fd4;font-weight:600;}
+#chapter-tag{font-size:11px;color:#5a3a8a;background:#150e2a;border-radius:6px;padding:3px 9px;border:1px solid #2a1a4a;}
+#arena{
+  position:relative;width:100%;
+  height:calc(100% - 42px);
+  overflow:hidden;
+  background:linear-gradient(180deg,#0a0a14 0%,#0e0818 100%);
+}
+#event-box{
+  position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);
+  width:80%;max-width:440px;
+  background:#100c20;
+  border:1px solid #2a1a4a;
+  border-radius:10px;
+  padding:14px 18px;
+  text-align:center;
+  pointer-events:none;z-index:2;
+}
+#event-text{color:#ede0c4;font-size:14px;line-height:1.55;font-weight:500;}
+#event-hint{color:#3a2a6a;font-size:11px;margin-top:5px;}
+.date-pill{
+  position:absolute;cursor:pointer;
+  background:#180e30;
+  border:1.5px solid #4a2a8a;
+  border-radius:40px;padding:9px 18px;
+  color:#c0a8f0;font-size:14px;font-weight:600;
+  transition:background .15s,border-color .15s,transform .1s;
+  white-space:nowrap;z-index:3;
+  box-shadow:0 2px 12px rgba(100,60,200,.2);
+  font-family:'Georgia',serif;
+}
+.date-pill:hover{background:#221040;border-color:#8060d0;transform:scale(1.06);}
+.date-pill.correct{background:#0e2818;border-color:#4aaa70;color:#80ffb0;}
+.date-pill.wrong{background:#2a0e0e;border-color:#aa4040;color:#ff8080;}
+#feedback{
+  position:absolute;left:50%;bottom:16px;transform:translateX(-50%);
+  background:#100c20;border:1px solid #2a1a4a;border-radius:8px;
+  padding:8px 14px;font-size:12px;color:#9b6fd4;max-width:88%;
+  text-align:center;opacity:0;transition:opacity .3s;z-index:10;
+  pointer-events:none;
+}
+#feedback.show{opacity:1;}
+#next-btn{
+  display:none;
+  position:fixed;
+  left:50%;
+  bottom:108px;
+  transform:translateX(-50%);
+  background:linear-gradient(135deg,#3a1f6a,#5a3a8a);
+  border:1.5px solid #9b6fd4;color:#f0e8d0;
+  border-radius:8px;padding:10px 26px;font-size:13px;font-weight:600;cursor:pointer;
+  z-index:30;transition:background .15s,box-shadow .15s;
+  box-shadow:0 2px 14px rgba(140,80,220,.35);
+  font-family:'Georgia',serif;
+  white-space:nowrap;
+}
+#next-btn:hover{background:linear-gradient(135deg,#4a2a7a,#7a5aaa);box-shadow:0 4px 20px rgba(160,100,240,.5);}
+#particles{position:absolute;inset:0;pointer-events:none;z-index:1;}
+
+/* FLASH FEEDBACK */
+.flash-overlay{
+  position:fixed;inset:0;pointer-events:none;z-index:99;
+  opacity:0;transition:opacity .15s;
+}
+.flash-overlay.show{opacity:1;}
+
+/* Score final affiché en overlay */
+#game-over-overlay{
+  display:none;
+  position:fixed;inset:0;z-index:50;
+  background:rgba(10,8,20,0.92);
+  flex-direction:column;align-items:center;justify-content:center;
+  gap:1.2rem;
+}
+#game-over-overlay.active{display:flex;}
+#game-over-overlay h2{font-family:'Georgia',serif;font-size:1.8rem;color:#d4a843;}
+#game-over-overlay .final-score{font-size:2.6rem;font-weight:700;color:#d4a843;font-family:'Georgia',serif;}
+#game-over-overlay p{font-size:1rem;color:#ede0c4;line-height:1.7;text-align:center;max-width:500px;}
+.btn-restart{
+  background:transparent;border:1.5px solid #5a3a8a;
+  color:#9b6fd4;font-family:'Georgia',serif;font-size:.9rem;
+  letter-spacing:.12em;padding:.55rem 1.6rem;border-radius:4px;cursor:pointer;
+  transition:background .2s,color .2s;
+}
+.btn-restart:hover{background:#5a3a8a;color:#f0e8d0;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════
+     ÉCRAN QUIZ (dates tombantes)
+═══════════════════════════════════ -->
+<div id="s-quiz">
+
+  <!-- Arène de jeu -->
+  <div id="quiz-arena-wrap">
+    <div id="game-wrap">
+
+      <!-- HUD : vies / chapitre / score -->
+      <div id="hud">
+        <div id="lives">
+          <div class="heart" id="h1"></div>
+          <div class="heart" id="h2"></div>
+          <div class="heart" id="h3"></div>
+        </div>
+        <div id="chapter-tag">—</div>
+        <div id="score-display">Score : <span id="score-val">0</span></div>
+      </div>
+
+      <!-- Arène -->
+      <div id="arena">
+        <canvas id="particles"></canvas>
+        <div id="event-box">
+          <div id="event-text">Prépare-toi…</div>
+          <div id="event-hint">Clique sur la bonne date</div>
+        </div>
+        <div id="feedback"></div>
+        <button id="next-btn">Question suivante →</button>
+      </div>
+
+    </div><!-- #game-wrap -->
+  </div><!-- #quiz-arena-wrap -->
+
+  <!-- Barre commentaire du boss -->
+  <div class="quiz-dialogue">
+    <div class="dialogue-name">Le maître des dates</div>
+    <div id="quiz-comment">Montre-moi ce que tu sais…</div>
+  </div>
+
+</div>
+
+<!-- Flash de feedback -->
+<div class="flash-overlay" id="flash"></div>
+
+<!-- Overlay fin de partie -->
+<div id="game-over-overlay">
+  <h2 id="game-over-title">Fin de partie</h2>
+  <div class="final-score" id="final-score-display">0 pts</div>
+  <p id="game-over-msg"></p>
+  <button class="btn-restart" onclick="restartGame()">↺ Rejouer</button>
+</div>
+
+<script>
+/* ════════════════════════════════════════
+   DONNÉES DU MINI-JEU
+════════════════════════════════════════ */
+const EVENTS = [
+  {event:"L'Allemagne signe l'armistice mettant fin à la Première Guerre mondiale",date:"11 novembre 1918",wrong:["28 juin 1919","11 novembre 1917","4 août 1914"],expl:"Le 11 novembre 1918 à 11h, l'armistice est signé dans le wagon de Rethondes.",ch:"H1"},
+  {event:"Hitler est nommé chancelier d'Allemagne",date:"1933",wrong:["1929","1931","1936"],expl:"En 1933, profitant de la crise de Weimar, Hitler est nommé chancelier.",ch:"H2"},
+  {event:"Invasion de la Pologne — début de la Seconde Guerre mondiale",date:"1er septembre 1939",wrong:["3 septembre 1939","28 juin 1939","11 novembre 1938"],expl:"Le 1er septembre 1939, l'Allemagne nazie envahit la Pologne.",ch:"H3"},
+  {event:"Capitulation de l'Allemagne nazie — fin de la guerre en Europe",date:"8 mai 1945",wrong:["2 septembre 1945","6 juin 1944","25 avril 1945"],expl:"Le 8 mai 1945, l'Allemagne nazie capitule sans conditions.",ch:"H3"},
+  {event:"Appel du général de Gaulle depuis la BBC de Londres",date:"18 juin 1940",wrong:["18 juin 1941","22 juin 1940","10 mai 1940"],expl:"Le 18 juin 1940, de Gaulle lance son appel historique à la résistance.",ch:"H4"},
+  {event:"Les femmes obtiennent le droit de vote en France",date:"1944",wrong:["1919","1936","1958"],expl:"Le droit de vote est accordé aux femmes françaises en 1944, à la Libération.",ch:"H5"},
+  {event:"Création de la Sécurité sociale en France",date:"1945",wrong:["1944","1946","1947"],expl:"La Sécurité sociale est créée en 1945 dans le cadre du programme du CNR.",ch:"H5"},
+  {event:"Débarquement allié en Normandie (opération Overlord)",date:"6 juin 1944",wrong:["6 juin 1943","15 août 1944","25 août 1944"],expl:"Le 6 juin 1944, les Alliés débarquent sur les plages de Normandie.",ch:"H5"},
+  {event:"Création de l'OTAN",date:"1949",wrong:["1945","1947","1955"],expl:"L'OTAN est fondée en 1949 pour défendre le bloc occidental face à l'URSS.",ch:"H6"},
+  {event:"Crise des missiles de Cuba — le monde frôle la guerre nucléaire",date:"1962",wrong:["1956","1961","1968"],expl:"En octobre 1962, la crise dure 13 jours entre Kennedy et Khrouchtchev.",ch:"H6"},
+  {event:"Chute du mur de Berlin",date:"9 novembre 1989",wrong:["25 décembre 1989","3 octobre 1990","9 novembre 1991"],expl:"Le 9 novembre 1989, le mur tombe. Est et Ouest se retrouvent.",ch:"H6"},
+  {event:"Dissolution de l'URSS — fin officielle de la Guerre froide",date:"25 décembre 1991",wrong:["9 novembre 1989","3 octobre 1990","1er janvier 1992"],expl:"Le 25 décembre 1991, Gorbatchev annonce la dissolution de l'URSS.",ch:"H6"},
+  {event:"Attentats du 11 septembre — Al-Qaida frappe le World Trade Center",date:"11 septembre 2001",wrong:["11 septembre 1999","11 mars 2004","7 juillet 2005"],expl:"Le 11/09/2001, Al-Qaida détourne 4 avions. Près de 3 000 morts.",ch:"H7"},
+  {event:"Indépendance de l'Inde et naissance du Pakistan",date:"14 août 1947",wrong:["15 août 1947","26 janvier 1950","30 janvier 1948"],expl:"Le 14 août 1947, la partition des Indes britanniques donne naissance aux deux États.",ch:"H8"},
+  {event:"Accords d'Évian — l'Algérie obtient son indépendance",date:"5 juillet 1962",wrong:["8 mai 1945","19 mars 1962","1er novembre 1954"],expl:"Les accords sont signés le 19 mars 1962 ; l'indépendance est proclamée le 5 juillet.",ch:"H8"},
+  {event:"Conférence de Bandung — naissance politique du tiers-monde",date:"1955",wrong:["1945","1961","1962"],expl:"29 pays d'Asie et d'Afrique se réunissent en 1955 pour dénoncer le colonialisme.",ch:"H8"},
+  {event:"Conférence de Belgrade — création du mouvement des non-alignés",date:"1961",wrong:["1955","1963","1973"],expl:"En 1961, Nehru, Nasser et Tito fondent le mouvement des non-alignés.",ch:"H8"},
+  {event:"Début de la Première Guerre mondiale",date:"4 août 1914",wrong:["28 juin 1914","1er août 1914","11 novembre 1914"],expl:"La France entre en guerre le 4 août 1914, après l'attentat de Sarajevo.",ch:"H1"},
+  {event:"Traité de Versailles — paix officielle après la Grande Guerre",date:"28 juin 1919",wrong:["11 novembre 1918","10 janvier 1920","28 juin 1918"],expl:"Signé le 28 juin 1919 dans la Galerie des Glaces : l'Allemagne perd l'Alsace-Lorraine.",ch:"H1"},
+  {event:"Rafle du Vél' d'Hiv — 13 000 Juifs arrêtés à Paris par la police française",date:"16 juillet 1942",wrong:["27 mars 1942","20 janvier 1942","11 novembre 1942"],expl:"Les 16-17 juillet 1942, 13 000 Juifs dont 4 000 enfants sont arrêtés et déportés.",ch:"H4"},
+  {event:"Libération de Paris par la 2e DB et les FFI",date:"25 août 1944",wrong:["6 juin 1944","11 novembre 1944","8 mai 1945"],expl:"Le 25 août 1944, Leclerc et les FFI libèrent Paris. De Gaulle défile sur les Champs.",ch:"H5"},
+  {event:"Conférence de Wannsee — planification de la Solution finale",date:"20 janvier 1942",wrong:["1er septembre 1939","1er novembre 1941","8 mai 1945"],expl:"Le 20 janvier 1942, la conférence de Wannsee planifie l'extermination des Juifs d'Europe.",ch:"H3"},
+  {event:"Insurrection à Alger — de Gaulle revient au pouvoir",date:"13 mai 1958",wrong:["18 juin 1958","4 octobre 1958","1er juin 1958"],expl:"Le 13 mai 1958, l'insurrection à Alger provoque la chute de la IVe République.",ch:"Ve Rép."},
+  {event:"Promulgation de la Constitution de la Ve République",date:"4 octobre 1958",wrong:["13 mai 1958","28 septembre 1958","1er janvier 1959"],expl:"La Constitution de la Ve République est promulguée le 4 octobre 1958.",ch:"Ve Rép."},
+  {event:"Réforme : élection du président au suffrage universel direct",date:"1962",wrong:["1958","1965","1969"],expl:"En 1962, de Gaulle fait adopter par référendum l'élection présidentielle directe.",ch:"Ve Rép."},
+  {event:"Première cohabitation : Mitterrand président, Chirac Premier ministre",date:"1986",wrong:["1981","1988","1993"],expl:"De 1986 à 1988, première cohabitation entre Mitterrand (gauche) et Chirac (droite).",ch:"Ve Rép."},
+  {event:"Troisième cohabitation : Chirac président, Jospin Premier ministre",date:"1997",wrong:["1993","1995","2002"],expl:"De 1997 à 2002, troisième cohabitation entre Chirac et Jospin.",ch:"Ve Rép."},
+  {event:"Réforme du quinquennat : mandat présidentiel de 7 à 5 ans",date:"2000",wrong:["1995","1997","2002"],expl:"En 2000, référendum réduit le mandat présidentiel à 5 ans.",ch:"Ve Rép."},
+  {event:"Déclaration Schuman — acte fondateur de la construction européenne",date:"9 mai 1950",wrong:["1er janvier 1948","18 avril 1951","25 mars 1957"],expl:"Le 9 mai 1950, Schuman propose la mise en commun du charbon et de l'acier.",ch:"Europe"},
+  {event:"Signature du traité de Rome — création de la CEE",date:"1957",wrong:["1951","1950","1962"],expl:"Le traité de Rome de 1957 crée la Communauté économique européenne.",ch:"Europe"},
+  {event:"Signature du traité de Maastricht — naissance de l'UE",date:"1992",wrong:["1987","1957","2002"],expl:"Maastricht (1992) crée l'Union européenne et pose les bases de la monnaie unique.",ch:"Europe"},
+  {event:"Mise en circulation de l'euro dans 12 pays de l'UE",date:"2002",wrong:["1999","1992","2004"],expl:"L'euro entre en circulation le 1er janvier 2002 dans douze pays.",ch:"Europe"},
+  {event:"Référendum sur le Brexit — le Royaume-Uni vote pour quitter l'UE",date:"2016",wrong:["2014","2018","2020"],expl:"En juin 2016, les Britanniques votent à 52 % pour le Brexit, effectif en janvier 2020.",ch:"Europe"},
+  {event:"Crise de Mai 68 — grèves et contestation étudiante en France",date:"Mai 1968",wrong:["Mai 1967","Juin 1968","Mai 1969"],expl:"En mai 1968, étudiants et ouvriers paralysent la France.",ch:"Société"},
+  {event:"Premier choc pétrolier — fin des Trente Glorieuses",date:"1974",wrong:["1968","1971","1979"],expl:"Le choc pétrolier de 1973-1974 met fin aux Trente Glorieuses.",ch:"Société"},
+  {event:"Élection de Mitterrand — première alternance de la Ve République",date:"1981",wrong:["1974","1978","1983"],expl:"En 1981, Mitterrand est élu : c'est la première alternance politique de la Ve République.",ch:"Société"},
+  {event:"Abolition de la peine de mort en France",date:"1981",wrong:["1974","1978","1985"],expl:"En 1981, Badinter obtient l'abolition de la peine de mort.",ch:"Société"},
+{event:"Conférence de Yalta — partage du monde entre les Alliés",date:"Février 1945",wrong:["Juillet 1945","Janvier 1944","Novembre 1943"],expl:"En février 1945, Roosevelt, Churchill et Staline se réunissent à Yalta pour organiser l'après-guerre.",ch:"2GM"},
+{event:"Bombardements atomiques d'Hiroshima et Nagasaki",date:"Août 1945",wrong:["Mai 1945","Septembre 1945","Juillet 1945"],expl:"Les 6 et 9 août 1945, les États-Unis larguent deux bombes atomiques sur le Japon, provoquant sa capitulation.",ch:"2GM"},
+{event:"Capitulation du Japon — fin de la Seconde Guerre mondiale",date:"2 septembre 1945",wrong:["8 mai 1945","15 août 1945","15 septembre 1945"],expl:"Le 2 septembre 1945, le Japon signe sa capitulation à bord du Missouri, mettant fin à la 2e GM.",ch:"2GM"},
+{event:"Procès de Nuremberg — jugement des criminels de guerre nazis",date:"1945-1946",wrong:["1947-1948","1944-1945","1946-1947"],expl:"De 1945 à 1946, le tribunal de Nuremberg juge 24 dirigeants nazis pour crimes contre l'humanité.",ch:"2GM"},
+{event:"Création de l'ONU — nouvelle organisation internationale",date:"24 octobre 1945",wrong:["10 janvier 1920","26 juin 1945","1er janvier 1942"],expl:"L'ONU est officiellement fondée le 24 octobre 1945 pour maintenir la paix internationale.",ch:"GF"},
+{event:"Plan Marshall — aide économique américaine à l'Europe",date:"1947",wrong:["1945","1948","1949"],expl:"En 1947, le secrétaire d'État Marshall propose une aide massive pour reconstruire l'Europe occidentale.",ch:"GF"},
+{event:"Blocus de Berlin par l'URSS — début de la Guerre froide en Europe",date:"1948",wrong:["1947","1949","1950"],expl:"En 1948-1949, Staline bloque Berlin-Ouest ; les Occidentaux organisent un pont aérien de 11 mois.",ch:"GF"},
+{event:"Guerre de Corée — premier conflit de la Guerre froide",date:"1950",wrong:["1949","1953","1952"],expl:"En juin 1950, la Corée du Nord communiste envahit le Sud. L'ONU intervient sous commandement américain.",ch:"GF"},
+{event:"Construction du mur de Berlin par la RDA",date:"13 août 1961",wrong:["17 juin 1953","4 novembre 1956","27 octobre 1962"],expl:"Le 13 août 1961, la RDA commence la construction du mur pour stopper l'exode vers l'Ouest.",ch:"GF"},
+{event:"Effondrement du bloc soviétique — révolutions en Europe de l'Est",date:"1989",wrong:["1991","1987","1985"],expl:"En 1989, les régimes communistes s'effondrent un à un en Pologne, Hongrie, RDA, Tchécoslovaquie, Roumanie.",ch:"GF"},
+{event:"Réunification de l'Allemagne",date:"3 octobre 1990",wrong:["9 novembre 1989","25 décembre 1991","1er janvier 1990"],expl:"Le 3 octobre 1990, la RDA est officiellement intégrée à la RFA, mettant fin à 45 ans de division.",ch:"GF"},
+{event:"Création de l'euro comme monnaie commune",date:"1999",wrong:["1992","2002","1997"],expl:"En 1999, l'euro entre en vigueur comme monnaie scripturale dans 11 pays, avant les pièces et billets en 2002.",ch:"Europe"},
+{event:"Accords de Genève — fin de la guerre d'Indochine",date:"20 juillet 1954",wrong:["7 mai 1954","1er novembre 1954","8 mai 1955"],expl:"Les accords de Genève (20 juillet 1954) partagent le Viêtnam au 17e parallèle et accordent l'indépendance.",ch:"Déco"},
+{event:"Début de la guerre d'Algérie — Toussaint rouge",date:"1er novembre 1954",wrong:["8 mai 1945","13 mai 1958","19 mars 1962"],expl:"Dans la nuit du 1er novembre 1954, le FLN déclenche une série d'attentats : c'est le début de la guerre d'Algérie.",ch:"Déco"},
+{event:"Intervention en Afghanistan — début de la 'guerre contre le terrorisme'",date:"2001",wrong:["2003","1999","2002"],expl:"En octobre 2001, les États-Unis et leurs alliés interviennent en Afghanistan pour renverser le régime taliban.",ch:"Monde"},
+{event:"Invasion de l'Irak par les États-Unis",date:"2003",wrong:["2001","2005","2002"],expl:"En mars 2003, les États-Unis envahissent l'Irak malgré l'opposition de l'ONU, renversant Saddam Hussein.",ch:"Monde"},
+{event:"Traité de Lisbonne — réforme institutionnelle de l'UE",date:"2007",wrong:["2004","2005","2009"],expl:"Signé en 2007, le traité de Lisbonne réforme les institutions européennes et entre en vigueur en 2009.",ch:"Europe"},
+{event:"Brexit effectif — le Royaume-Uni quitte officiellement l'Union européenne",date:"31 janvier 2020",wrong:["23 juin 2016","29 mars 2019","1er janvier 2021"],expl:"Le 31 janvier 2020 à 23h, le Royaume-Uni quitte officiellement l'Union européenne après 47 ans d'adhésion.",ch:"Europe"},
+{event:"Pandémie de Covid-19 — l'OMS déclare l'état d'urgence mondial",date:"2020",wrong:["2019","2021","2018"],expl:"En mars 2020, l'OMS déclare la pandémie mondiale ; la France entre en confinement le 17 mars 2020.",ch:"Monde"},
+];
+
+/* ════════════════════════════════════════
+   COMMENTAIRES DU BOSS pendant le jeu
+════════════════════════════════════════ */
+const BOSS_COMMENTS = {
+  correct: [
+    "Impressionnant… Tu connais tes dates.",
+    "Bien. Mais ne te réjouis pas trop vite.",
+    "Exact. Continuons.",
+    "Tu mérites ce point… pour l'instant.",
+    "Bonne réponse. Je m'en souviendrai.",
+  ],
+  wrong: [
+    "Pathétique. Tu devrais réviser.",
+    "Faux ! C'est une erreur impardonnable.",
+    "Cette date est connue de tout écolier…",
+    "Tu me déçois. Retourne à tes livres.",
+    "Mauvaise réponse. Encore.",
+  ],
+  tooSlow: [
+    "Trop lent ! L'Histoire n'attend pas.",
+    "La date t'a échappé. Comme ta mémoire.",
+    "Pas assez rapide. Concentre-toi.",
+  ],
+  combo: [
+    "Une série de bonnes réponses ? Intéressant…",
+    "Continue ainsi… si tu le peux.",
+    "Peut-être as-tu enfin étudié. Peut-être.",
+  ],
+};
+
+/* ════════════════════════════════════════
+   ÉTAT GLOBAL
+════════════════════════════════════════ */
+let lives=3, score=0, combo=0, current=null, answered=false, pills=[], raf=null, queue=[], gameActive=false;
+const WIN_SCORE = 30;
+
+/* ════════════════════════════════════════
+   INITIALISATION
+════════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded', () => {
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  drawStars();
+  startQuiz();
+});
+
+function resizeCanvas(){
+  const wrap = document.getElementById('quiz-arena-wrap');
+  const canvas = document.getElementById('particles');
+  if(!wrap || !canvas) return;
+  canvas.width  = wrap.offsetWidth  || 680;
+  canvas.height = wrap.offsetHeight || 380;
+}
+
+/* ════════════════════════════════════════
+   DÉMARRAGE DU QUIZ
+════════════════════════════════════════ */
+function startQuiz(){
+  lives=3; score=0; combo=0; gameActive=true; answered=false;
+  updateHearts();
+  document.getElementById('score-val').textContent='0';
+  document.getElementById('game-over-overlay').classList.remove('active');
+  resizeCanvas();
+  buildQueue();
+  nextQuestion();
+}
+
+/* ════════════════════════════════════════
+   LOGIQUE DU MINI-JEU
+════════════════════════════════════════ */
+function shuffle(a){return [...a].sort(()=>Math.random()-.5);}
+
+function buildQueue(){
+  queue = shuffle([...EVENTS]);
+}
+
+function getSpeedMultiplier(){
+  return Math.min(combo * 0.07, 0.55);
+}
+
+function updateHearts(){
+  [1,2,3].forEach(i=>{
+    document.getElementById('h'+i).classList.toggle('lost', i > lives);
+  });
+}
+
+function showFeedback(msg){
+  const fb = document.getElementById('feedback');
+  fb.textContent = msg;
+  fb.classList.add('show');
+}
+
+function hideFeedback(){
+  document.getElementById('feedback').classList.remove('show');
+}
+
+function setBossComment(type, localCombo){
+  let pool;
+  if(type==='correct' && localCombo >= 3) pool = BOSS_COMMENTS.combo;
+  else pool = BOSS_COMMENTS[type];
+  const line = pool[Math.floor(Math.random()*pool.length)];
+  typeText(document.getElementById('quiz-comment'), line);
+}
+
+function nextQuestion(){
+  hideFeedback();
+  answered = false;
+  document.getElementById('next-btn').style.display = 'none';
+  pills.forEach(p=>{ if(p.el) p.el.remove(); });
+  pills = [];
+
+  if(queue.length === 0) buildQueue();
+  current = queue.shift();
+
+  typeText(document.getElementById('event-text'), current.event);
+  document.getElementById('chapter-tag').textContent = current.ch;
+
+  const arenaEl = document.getElementById('arena');
+  const arenaW  = arenaEl.offsetWidth  || 680;
+  const arenaH  = arenaEl.offsetHeight || 380;
+
+  const choices = shuffle([current.date, ...current.wrong]);
+  const cols = [arenaW*.15, arenaW*.37, arenaW*.61, arenaW*.84];
+  const shuffledCols = shuffle([...cols]);
+
+  choices.forEach((c,i)=>{
+    const el = document.createElement('div');
+    el.className = 'date-pill';
+    el.textContent = c;
+    el.style.left = shuffledCols[i]+'px';
+    el.style.top  = '-50px';
+    el.style.transform = 'translateX(-50%)';
+    const speed = (0.35 + Math.random()*0.25) + getSpeedMultiplier();
+    const pill  = {el, date:c, y:-50, speed, alive:true};
+    pills.push(pill);
+    el.addEventListener('click', ()=>handleClick(pill));
+    arenaEl.appendChild(el);
+  });
+
+  cancelAnimationFrame(raf);
+  loop(arenaH);
+}
+
+function handleClick(pill){
+  if(answered || !pill.alive) return;
+  answered = true;
+  cancelAnimationFrame(raf);
+
+  if(pill.date === current.date){
+    pill.el.classList.add('correct');
+    score++;
+    combo++;
+    document.getElementById('score-val').textContent = score;
+    const comboMsg = combo>=3 ? ` 🔥 Combo ×${combo}!` : '';
+    showFeedback('✓ Correct ! '+current.expl+comboMsg);
+    setBossComment('correct', combo);
+    flash('rgba(80,200,80,0.15)');
+    if(score >= WIN_SCORE){
+      setTimeout(()=>endGame(true), 1200);
+      return;
+    }
+  } else {
+    pill.el.classList.add('wrong');
+    const right = pills.find(p=>p.date===current.date);
+    if(right && right.el) right.el.classList.add('correct');
+    combo = 0;
+    lives--;
+    updateHearts();
+    showFeedback('✗ Faux. '+current.expl);
+    setBossComment('wrong', 0);
+    flash('rgba(200,60,60,0.18)');
+    if(lives <= 0){
+      setTimeout(()=>endGame(false), 900);
+      return;
+    }
+  }
+  pills.forEach(p=>{
+    if(p.el && p.date!==current.date && p.date!==pill.date) p.el.style.opacity='0.25';
+  });
+  document.getElementById('next-btn').style.display='block';
+}
+
+function loop(arenaH){
+  raf = requestAnimationFrame(()=>{
+    if(!gameActive || answered) return;
+    let allGone = true;
+    pills.forEach(p=>{
+      if(!p.alive || !p.el) return;
+      p.y += p.speed;
+      p.el.style.top = p.y+'px';
+      if(p.y < arenaH) allGone = false;
+      if(p.y > arenaH + 10){ p.el.remove(); p.el=null; p.alive=false; }
+    });
+    if(allGone && !answered){
+      answered = true;
+      combo = 0;
+      lives--;
+      updateHearts();
+      showFeedback('Trop lent ! '+current.expl);
+      setBossComment('tooSlow', 0);
+      flash('rgba(200,60,60,0.18)');
+      if(lives <= 0){ setTimeout(()=>endGame(false), 900); return; }
+      document.getElementById('next-btn').style.display='block';
+      return;
+    }
+    loop(arenaH);
+  });
+}
+
+document.getElementById('next-btn').addEventListener('click', ()=>{
+  if(lives > 0) nextQuestion();
+});
+
+/* ════════════════════════════════════════
+   FIN DE PARTIE
+════════════════════════════════════════ */
+function endGame(won){
+  gameActive = false;
+  cancelAnimationFrame(raf);
+  const overlay = document.getElementById('game-over-overlay');
+  document.getElementById('final-score-display').textContent = score + ' pts';
+  if(won){
+    document.getElementById('game-over-title').textContent = '✦ Félicitations ✦';
+    document.getElementById('game-over-title').style.color = '#d4a843';
+    document.getElementById('game-over-msg').textContent = 'Impressionnant… Tu as surpassé mes attentes. Ton savoir sur l\'Histoire est redoutable.';
+  } else {
+    document.getElementById('game-over-title').textContent = '~ Dommage… ~';
+    document.getElementById('game-over-title').style.color = '#9b6fd4';
+    document.getElementById('game-over-msg').textContent = 'Tes lacunes sont encore trop nombreuses. Retourne étudier tes leçons et reviens me défier.';
+  }
+  overlay.classList.add('active');
+}
+
+function restartGame(){
+  startQuiz();
+}
+
+/* ════════════════════════════════════════
+   EFFETS UI
+════════════════════════════════════════ */
+function flash(color){
+  const el = document.getElementById('flash');
+  el.style.background = color;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 200);
+}
+
+function typeText(el, text, speed=24){
+  el.textContent='';
+  let i=0;
+  const iv = setInterval(()=>{
+    el.textContent += text[i++];
+    if(i >= text.length) clearInterval(iv);
+  }, speed);
+}
+
+/* ════════════════════════════════════════
+   CANVAS ÉTOILES
+════════════════════════════════════════ */
+const stars = Array.from({length:60},()=>({
+  x:Math.random()*680, y:Math.random()*420,
+  r:Math.random()*1.2+.3, a:Math.random()
+}));
+function drawStars(){
+  const canvas = document.getElementById('particles');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  stars.forEach(s=>{
+    ctx.beginPath();
+    ctx.arc(s.x % canvas.width, s.y % canvas.height, s.r, 0, Math.PI*2);
+    ctx.fillStyle=`rgba(140,100,220,${s.a*0.35})`;
+    ctx.fill();
+  });
+  requestAnimationFrame(drawStars);
+}
+
+/* ════════════════════════════════════════
+   IMAGE BASE64 — collez votre image ici
+════════════════════════════════════════ */
+const IMG_34 = '';
+document.addEventListener('DOMContentLoaded', ()=>{
+  document.getElementById('img-34-quiz').src = IMG_34;
+});
+</script>
+</body>
+</html>
